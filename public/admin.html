@@ -116,11 +116,16 @@ async function prepararCobranca() {
 
     const dados = await resposta.json();
 
-    if (!resposta.ok) {
-      throw new Error(
-        dados.error || "Não foi possível gerar a cobrança."
-      );
-    }
+  if (!resposta.ok) {
+  const detalhe = dados.details
+    ? JSON.stringify(dados.details, null, 2)
+    : "A Beehive não forneceu detalhes.";
+
+  throw new Error(
+    (dados.error || "Erro ao gerar cobrança.") +
+    "\n\nDetalhes: " + detalhe
+  );
+}
 
     const link = dados.url || dados.data?.url;
 
