@@ -45,7 +45,7 @@ input {
 }
 button {
   width: 100%;
-  margin-top: 22px;
+  margin-top: 16px;
   padding: 15px;
   border: 0;
   border-radius: 6px;
@@ -55,7 +55,8 @@ button {
   font-weight: bold;
   cursor: pointer;
 }
-button:hover { background: #116532; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.secundario { background: #245b9e; }
 .aviso {
   margin-top: 18px;
   padding: 13px;
@@ -63,6 +64,8 @@ button:hover { background: #116532; }
   border-radius: 6px;
   line-height: 1.5;
   font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>
 </head>
@@ -79,19 +82,22 @@ button:hover { background: #116532; }
     <label for="valor">Valor da cobrança (R$)</label>
     <input id="valor" type="number" min="0.01" step="0.01" placeholder="Ex.: 99.90">
 
-    <button onclick="prepararCobranca()">Gerar pagamento</button>
+    <button id="gerar" onclick="prepararCobranca()">Gerar pagamento</button>
+
+    <button id="atualizar" class="secundario" onclick="corrigirTeste()">
+      Corrigir cobrança de teste 86405
+    </button>
 
     <div id="resultado" class="aviso" hidden></div>
   </main>
 </div>
-
 
 <script>
 async function prepararCobranca() {
   const descricao = document.getElementById("descricao").value.trim();
   const valor = Number(document.getElementById("valor").value);
   const resultado = document.getElementById("resultado");
-  const botao = document.querySelector("button");
+  const botao = document.getElementById("gerar");
 
   if (!descricao || !Number.isFinite(valor) || valor <= 0) {
     alert("Preencha a descrição e um valor válido.");
@@ -105,59 +111,51 @@ async function prepararCobranca() {
   try {
     const resposta = await fetch("/api/payment-links", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        title: descricao,
-        amount: valor
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: descricao, amount: valor })
     });
 
     const dados = await resposta.json();
 
-  if (!resposta.ok) {
-  const detalhe = dados.details
-    ? JSON.stringify(dados.details, null, 2)
-    : "A Beehive não forneceu detalhes.";
-
-  throw new Error(
-    (dados.error || "Erro ao gerar cobrança.") +
-    "\n\nDetalhes: " + detalhe
-  );
-}
-
-    const link = dados.url || dados.data?.url;
-
-    if (!link) {
-      console.error("Resposta da Beehive:", dados);
-      throw new Error(
-        "A cobrança foi processada, mas o link não apareceu na resposta. Vamos verificar."
-      );
+    if (!resposta.ok) {
+      throw new Error(JSON.stringify(dados, null, 2));
     }
 
-    resultado.innerHTML = "";
-
-    const mensagem = document.createElement("p");
-    mensagem.textContent =
-      "Cobrança criada! Valor: R$ " +
-      valor.toFixed(2).replace(".", ",");
-
-    const endereco = document.createElement("p");
-    endereco.textContent = link;
-    endereco.style.wordBreak = "break-all";
-
-    const copiar = document.createElement("button");
-    copiar.textContent = "Copiar link de pagamento";
-    copiar.onclick = async () => {
-      await navigator.clipboard.writeText(link);
-      copiar.textContent = "Link copiado!";
-    };
-
-    resultado.append(mensagem, endereco, copiar);
+    resultado.textContent =
+      "Resposta da Beehive:\n" + JSON.stringify(dados, null, 2);
 
   } catch (erro) {
-    resultado.textContent = erro.message;
+    resultado.textContent = "Erro: " + erro.message;
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+async function corrigirTeste() {
+  const resultado = document.getElementById("resultado");
+  const botao = document.getElementById("atualizar");
+
+  if (!confirm("Atualizar a cobrança de teste 86405 para desativar a solicitação de documento?")) {
+    return;
+  }
+
+  resultado.hidden = false;
+  resultado.textContent = "Atualizando cobrança existente...";
+  botao.disabled = true;
+
+  try {
+    const resposta = await fetch("/api/payment-links/86405", {
+      method: "PUT"
+    });
+
+    const dados = await resposta.json();
+
+    resultado.textContent =
+      "Resposta da atualização:\n" +
+      JSON.stringify(dados, null, 2);
+
+  } catch (erro) {
+    resultado.textContent = "Erro: " + erro.message;
   } finally {
     botao.disabled = false;
   }
