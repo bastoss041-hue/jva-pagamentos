@@ -85,11 +85,13 @@ button:hover { background: #116532; }
   </main>
 </div>
 
+
 <script>
-function prepararCobranca() {
+async function prepararCobranca() {
   const descricao = document.getElementById("descricao").value.trim();
   const valor = Number(document.getElementById("valor").value);
   const resultado = document.getElementById("resultado");
+  const botao = document.querySelector("button");
 
   if (!descricao || !Number.isFinite(valor) || valor <= 0) {
     alert("Preencha a descrição e um valor válido.");
@@ -97,10 +99,63 @@ function prepararCobranca() {
   }
 
   resultado.hidden = false;
-  resultado.textContent =
-    "Dados preenchidos: " + descricao +
-    " — R$ " + valor.toFixed(2).replace(".", ",") +
-    ". A integração com a Beehive ainda será configurada. Nenhuma cobrança foi criada.";
+  resultado.textContent = "Gerando cobrança Pix...";
+  botao.disabled = true;
+
+  try {
+    const resposta = await fetch("/api/payment-links", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        title: descricao,
+        amount: valor
+      })
+    });
+
+    const dados = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(
+        dados.error || "Não foi possível gerar a cobrança."
+      );
+    }
+
+    const link = dados.url || dados.data?.url;
+
+    if (!link) {
+      console.error("Resposta da Beehive:", dados);
+      throw new Error(
+        "A cobrança foi processada, mas o link não apareceu na resposta. Vamos verificar."
+      );
+    }
+
+    resultado.innerHTML = "";
+
+    const mensagem = document.createElement("p");
+    mensagem.textContent =
+      "Cobrança criada! Valor: R$ " +
+      valor.toFixed(2).replace(".", ",");
+
+    const endereco = document.createElement("p");
+    endereco.textContent = link;
+    endereco.style.wordBreak = "break-all";
+
+    const copiar = document.createElement("button");
+    copiar.textContent = "Copiar link de pagamento";
+    copiar.onclick = async () => {
+      await navigator.clipboard.writeText(link);
+      copiar.textContent = "Link copiado!";
+    };
+
+    resultado.append(mensagem, endereco, copiar);
+
+  } catch (erro) {
+    resultado.textContent = erro.message;
+  } finally {
+    botao.disabled = false;
+  }
 }
 </script>
 </body>
