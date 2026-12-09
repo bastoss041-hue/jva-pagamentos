@@ -1,0 +1,12 @@
+{
+  "name": "jva-pagamentos",
+  "version": "1.0.0",
+  "description": "Sistema de pagamentos Pix da JVA Camisetas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
