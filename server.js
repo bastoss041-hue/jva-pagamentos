@@ -36,7 +36,7 @@ app.post("/api/payment-links", async (req, res) => {
           "Content-Type": "application/json"
         },
       body: JSON.stringify({
-  alias: "jva-" + Date.now(),
+ alias: "jva_" + Date.now(),
   title: String(title).trim(),
   amount: Math.round(Number(amount) * 100),
   settings: {
