@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel JVA Camisetas</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 30px 16px;
+      background: #f2f4f2;
+      font-family: Arial, sans-serif;
+      color: #17251d;
+    }
+    .painel {
+      max-width: 480px;
+      margin: 40px auto;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 5px 25px #0001;
+    }
+    header {
+      background: #14532d;
+      color: white;
+      padding: 22px;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    main { padding: 25px; }
+    h2 { margin-top: 0; }
+    label {
+      display: block;
+      margin: 20px 0 8px;
+      font-weight: bold;
+    }
+    input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      font-size: 17px;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 25px;
+      border: 0;
+      border-radius: 7px;
+      background: #16803d;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .aviso {
+      margin-top: 18px;
+      padding: 12px;
+      background: #f0f4f1;
+      border-radius: 7px;
+      color: #53645a;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="painel">
+    <header>JVA CAMISETAS</header>
+    <main>
+      <h2>Painel de pagamentos</h2>
+      <p>Gerar uma nova cobrança Pix</p>
+
+      <label for="descricao">Descrição</label>
+      <input id="descricao" placeholder="Ex.: Kit 4 camisetas">
+
+      <label for="valor">Valor da cobrança (R$)</label>
+      <input id="valor" type="number" min="0.01"
+        step="0.01" placeholder="Ex.: 99,90">
+
+      <button type="button" disabled>
+        Gerar cobrança Pix
+      </button>
+
+      <div class="aviso">
+        Painel em configuração. A geração de cobranças
+        será ativada após a conexão segura com a Beehive.
+      </div>
+    </main>
+  </div>
+</body>
+</html>
