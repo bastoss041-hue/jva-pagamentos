@@ -35,10 +35,11 @@ app.post("/api/payment-links", async (req, res) => {
           "Authorization": `Basic ${credentials}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({
-          title: String(title).trim(),
-          amount: Math.round(Number(amount) * 100),
-          settings: {
+      body: JSON.stringify({
+  alias: "jva-" + Date.now(),
+  title: String(title).trim(),
+  amount: Math.round(Number(amount) * 100),
+  settings: {
             defaultPaymentMethod: "pix",
             requestAddress: false,
             requestPhone: false,
