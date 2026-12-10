@@ -82,48 +82,30 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-#pix {
-  margin-top: 22px;
-  text-align: center;
-}
-
-#qrcode {
-  width: 230px;
-  max-width: 100%;
-  display: block;
-  margin: 18px auto;
-}
-
-#codigoPix {
+#linkGerado {
   width: 100%;
-  min-height: 100px;
-  padding: 12px;
+  padding: 13px;
   border: 1px solid #ccc;
   border-radius: 6px;
   font-size: 13px;
-  resize: vertical;
-  overflow-wrap: anywhere;
 }
 
-.valor-gerado {
-  font-size: 23px;
-  font-weight: bold;
-  color: #14532d;
-}
+#resultado { display: none; }
 
 [hidden] { display: none !important; }
 </style>
 </head>
 
 <body>
+
 <div class="painel">
   <header>JVA CAMISETAS</header>
 
   <main>
     <h2>Painel de pagamentos</h2>
-    <p>Gere cobranças Pix para seus clientes.</p>
+    <p>Gere links Pix para enviar aos seus clientes.</p>
 
-    <label for="descricao">Descrição da venda</label>
+    <label for="descricao">Descrição do produto</label>
     <input
       id="descricao"
       type="text"
@@ -140,51 +122,49 @@ button:disabled {
       placeholder="Ex.: 99.90"
     >
 
-    <button id="gerar" onclick="prepararCobranca()">
-      Gerar pagamento Pix
+    <button id="gerar" onclick="gerarLink()">
+      GERAR LINK DE PAGAMENTO
     </button>
 
-    <div id="resultado" class="aviso" hidden></div>
+    <div id="resultado" class="aviso">
+      <h3>Link criado com sucesso!</h3>
 
-    <section id="pix" hidden>
-      <h3>Pagamento Pix gerado!</h3>
+      <p id="resumo"></p>
 
-      <p id="descricaoGerada"></p>
-      <p class="valor-gerado" id="valorGerado"></p>
+      <label for="linkGerado">Link para enviar ao cliente:</label>
+      <input id="linkGerado" type="text" readonly>
 
-      <p>Escaneie o QR Code com o aplicativo do seu banco:</p>
-
-      <img id="qrcode" alt="QR Code Pix">
-
-      <p><strong>Ou copie o código Pix:</strong></p>
-
-      <textarea id="codigoPix" readonly></textarea>
-
-      <button class="secundario" onclick="copiarPix()">
-        Copiar código Pix
+      <button class="secundario" onclick="copiarLink()">
+        COPIAR LINK DE PAGAMENTO
       </button>
-    </section>
+    </div>
+
+    <div id="mensagem" class="aviso" hidden></div>
   </main>
 </div>
 
 <script>
-async function prepararCobranca() {
+async function gerarLink() {
   const descricao = document.getElementById("descricao").value.trim();
   const valor = Number(document.getElementById("valor").value);
-  const resultado = document.getElementById("resultado");
-  const botao = document.getElementById("gerar");
-  const pix = document.getElementById("pix");
 
-  pix.hidden = true;
+  const botao = document.getElementById("gerar");
+  const resultado = document.getElementById("resultado");
+  const mensagem = document.getElementById("mensagem");
+
+  resultado.style.display = "none";
+  mensagem.hidden = true;
 
   if (!descricao || !Number.isFinite(valor) || valor < 1) {
-    alert("Informe uma descrição e um valor mínimo de R$ 1,00.");
+    alert("Informe o produto e um valor mínimo de R$ 1,00.");
     return;
   }
 
-  resultado.hidden = false;
-  resultado.textContent = "Gerando cobrança Pix...";
   botao.disabled = true;
+  botao.textContent = "GERANDO LINK...";
+
+  mensagem.hidden = false;
+  mensagem.textContent = "Criando cobrança Pix...";
 
   try {
     const resposta = await fetch("/api/payment-links", {
@@ -196,61 +176,49 @@ async function prepararCobranca() {
       })
     });
 
-    const respostaJson = await resposta.json();
+    const dados = await resposta.json();
 
     if (!resposta.ok) {
-      throw new Error(
-        respostaJson.error ||
-        respostaJson.message ||
-        JSON.stringify(respostaJson)
-      );
+      throw new Error(dados.error || "Erro ao gerar cobrança.");
     }
 
-    const dados = respostaJson.data || respostaJson;
-
-    if (!dados.brCode || !dados.brCodeBase64) {
-      throw new Error("A cobrança foi respondida, mas não recebemos o QR Code e o código Pix. Verifique a resposta da API.");
+    if (!dados.paymentUrl) {
+      throw new Error("O servidor não retornou o link de pagamento.");
     }
 
-    document.getElementById("descricaoGerada").textContent = descricao;
-
-    document.getElementById("valorGerado").textContent =
+    document.getElementById("resumo").textContent =
+      descricao + " — " +
       valor.toLocaleString("pt-BR", {
         style: "currency",
         currency: "BRL"
       });
 
-    document.getElementById("codigoPix").value = dados.brCode;
+    document.getElementById("linkGerado").value = dados.paymentUrl;
 
-    const imagem = dados.brCodeBase64.startsWith("data:")
-      ? dados.brCodeBase64
-      : "data:image/png;base64," + dados.brCodeBase64;
-
-    document.getElementById("qrcode").src = imagem;
-
-    pix.hidden = false;
-    resultado.textContent = "Cobrança Pix criada com sucesso!";
+    mensagem.hidden = true;
+    resultado.style.display = "block";
 
   } catch (erro) {
-    resultado.textContent = "Erro ao gerar cobrança: " + erro.message;
+    mensagem.textContent = "Erro: " + erro.message;
   } finally {
     botao.disabled = false;
+    botao.textContent = "GERAR LINK DE PAGAMENTO";
   }
 }
 
-async function copiarPix() {
-  const codigo = document.getElementById("codigoPix").value;
+async function copiarLink() {
+  const campo = document.getElementById("linkGerado");
 
   try {
-    await navigator.clipboard.writeText(codigo);
-    alert("Código Pix copiado!");
+    await navigator.clipboard.writeText(campo.value);
+    alert("Link copiado! Agora você pode enviar pelo WhatsApp.");
   } catch (erro) {
-    const campo = document.getElementById("codigoPix");
     campo.select();
     document.execCommand("copy");
-    alert("Código Pix copiado!");
+    alert("Link copiado!");
   }
 }
 </script>
+
 </body>
 </html>
