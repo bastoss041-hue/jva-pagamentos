@@ -1,160 +1,135 @@
 
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 
 const app = express();
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-const API_URL = "https://api.conta.paybeehive.com.br/v1";
+const API_URL = "https://api.abacatepay.com/v2";
 
+// AUTENTICAÇÃO ABACATEPAY
 function getAuthHeaders() {
-  const secretKey = process.env.BEEHIVE_SECRET_KEY;
+  const apiKey = process.env.ABACATEPAY_API_KEY;
 
-  if (!secretKey) {
-    throw new Error("Chave da Beehive não configurada no Render.");
+  if (!apiKey) {
+    throw new Error("Chave da AbacatePay não configurada no Render.");
   }
 
-  const credentials = Buffer.from(`${secretKey}:x`).toString("base64");
-
   return {
-    Authorization: `Basic ${credentials}`,
+    Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json"
   };
 }
 
-// CRIAR NOVO LINK DE PAGAMENTO
+// CRIAR COBRANÇA PIX TRANSPARENTE
 app.post("/api/payment-links", async (req, res) => {
   try {
     const { title, amount } = req.body;
 
-    if (!title || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    const numericAmount = Number(amount);
+
+    if (
+      !title ||
+      !Number.isFinite(numericAmount) ||
+      numericAmount < 1
+    ) {
       return res.status(400).json({
-        error: "Informe uma descrição e um valor válido."
+        error: "Informe uma descrição e um valor mínimo de R$ 1,00."
       });
     }
 
-    const response = await fetch(`${API_URL}/payment-links`, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        alias: "jva_" + Date.now(),
-        title: String(title).trim(),
-        amount: Math.round(Number(amount) * 100),
-        settings: {
-          defaultPaymentMethod: "pix",
-          requestAddress: false,
-          requestPhone: false,
-          requestDocument: false,
-          traceable: false,
-          card: {
-            enabled: false,
-            freeInstallments: 0,
-            maxInstallments: 1
-          },
-          pix: {
-            enabled: true,
-            expiresInDays: 1
-          },
-          boleto: {
-            enabled: false,
-            expiresInDays: 1
+    const amountInCents = Math.round(numericAmount * 100);
+
+    const externalId = "jva_" + crypto.randomUUID();
+
+    const response = await fetch(
+      `${API_URL}/v2/transparents/create`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          method: "PIX",
+          data: {
+            amount: amountInCents,
+            description: String(title).trim().slice(0, 140),
+            expiresIn: 86400,
+            externalId: externalId
           }
-        }
-      })
-    });
+        })
+      }
+    );
 
-    const data = await response.json();
+    const result = await response.json();
 
-    if (!response.ok) {
-      console.error("Erro Beehive ao criar:", response.status, data);
+    if (!response.ok || result.success === false) {
+      console.error(
+        "Erro AbacatePay:",
+        response.status,
+        result
+      );
 
       return res.status(response.status).json({
-        error: "A Beehive não conseguiu criar o link.",
-        details: data
+        error: "A AbacatePay não conseguiu criar a cobrança.",
+        details: result
       });
     }
 
-    return res.json(data);
+    const payment = result.data;
 
-  } catch (error) {
-    console.error("Erro ao criar pagamento:", error);
+    if (!payment || !payment.id || !payment.brCode) {
+      console.error("Resposta inesperada da AbacatePay:", result);
 
-    return res.status(500).json({
-      error: error.message
-    });
-  }
-});
-
-// ATUALIZAR O LINK DE TESTE 86405
-app.put("/api/payment-links/:id", async (req, res) => {
-  try {
-    const id = req.params.id;
-
-    if (id !== "86405") {
-      return res.status(400).json({
-        error: "Esta rota está limitada ao link de teste 86405."
+      return res.status(502).json({
+        error: "A cobrança foi solicitada, mas os dados Pix não vieram completos.",
+        details: result
       });
     }
 
-    const response = await fetch(`${API_URL}/payment-links/${id}`, {
-      method: "PUT",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        alias: "jva_1796826929267",
-        title: "JVA TESTE",
-        amount: 500,
-        settings: {
-          defaultPaymentMethod: "pix",
-          requestAddress: false,
-          requestPhone: false,
-          requestDocument: false,
-          traceable: false,
-          card: {
-            enabled: false,
-            freeInstallments: 0,
-            maxInstallments: 1
-          },
-          pix: {
-            enabled: true,
-            expiresInDays: 1
-          },
-          boleto: {
-            enabled: false,
-            expiresInDays: 1
-          }
-        }
-      })
+    console.log("Cobrança Pix criada:", payment.id);
+
+    return res.json({
+      success: true,
+      data: {
+        id: payment.id,
+        amount: payment.amount,
+        status: payment.status,
+        brCode: payment.brCode,
+        brCodeBase64: payment.brCodeBase64,
+        expiresAt: payment.expiresAt,
+        externalId: externalId
+      }
     });
 
-    const data = await response.json();
-
-    console.log("Resposta da atualização:", response.status, data);
-
-    return res.status(response.status).json(data);
-
   } catch (error) {
-    console.error("Erro ao atualizar link:", error);
+    console.error("Erro ao criar Pix:", error);
 
     return res.status(500).json({
-      error: error.message
+      error: error.message || "Erro interno ao criar cobrança."
     });
   }
 });
 
 // STATUS DO SERVIDOR
 app.get("/api/status", (req, res) => {
-  res.json({ status: "online" });
+  res.json({
+    status: "online",
+    paymentProvider: "AbacatePay",
+    environment: "test"
+  });
 });
 
 // PÁGINA INICIAL
 app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.sendFile(
+    path.join(__dirname, "public", "index.html")
+  );
 });
 
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-  console.log(`Servidor iniciado na porta ${PORT}`);
+  console.log(`Servidor JVA iniciado na porta ${PORT}`);
 });
