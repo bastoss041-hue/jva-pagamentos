@@ -1,0 +1,230 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagamento | JVA Camisetas</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 25px 15px;
+  background: #f2f4f2;
+  font-family: Arial, sans-serif;
+  color: #17251d;
+}
+
+.painel {
+  max-width: 440px;
+  margin: 35px auto;
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 5px 25px #0001;
+}
+
+header {
+  background: #14532d;
+  color: white;
+  padding: 23px;
+  text-align: center;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+main {
+  padding: 25px;
+  text-align: center;
+}
+
+h2 { margin-top: 5px; }
+
+.produto {
+  color: #53645a;
+  font-size: 17px;
+}
+
+.valor {
+  color: #14532d;
+  font-size: 32px;
+  font-weight: bold;
+  margin: 18px 0;
+}
+
+.qrcode {
+  width: 230px;
+  max-width: 100%;
+  margin: 15px auto;
+  display: block;
+}
+
+.codigo {
+  width: 100%;
+  min-height: 105px;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 7px;
+  font-size: 12px;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+button {
+  width: 100%;
+  margin-top: 14px;
+  padding: 16px;
+  border: 0;
+  border-radius: 7px;
+  background: #16803d;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.aviso {
+  margin-top: 20px;
+  padding: 14px;
+  background: #fff7df;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.rodape {
+  color: #77847b;
+  font-size: 12px;
+  margin-top: 25px;
+}
+
+[hidden] { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<div class="painel">
+  <header>JVA CAMISETAS</header>
+
+  <main>
+    <h2>Pagamento do pedido</h2>
+
+    <p class="produto" id="produto">
+      Carregando seu pedido...
+    </p>
+
+    <div class="valor" id="valor"></div>
+
+    <section id="areaPix" hidden>
+      <p><strong>Pague com Pix</strong></p>
+
+      <p>Escaneie o QR Code usando o aplicativo do seu banco.</p>
+
+      <img id="qrcode" class="qrcode" alt="QR Code Pix">
+
+      <p><strong>Ou copie o código Pix:</strong></p>
+
+      <textarea
+        id="codigoPix"
+        class="codigo"
+        readonly
+      ></textarea>
+
+      <button onclick="copiarPix()">
+        COPIAR CÓDIGO PIX
+      </button>
+    </section>
+
+    <div id="mensagem" class="aviso">
+      Aguarde enquanto carregamos seu pagamento.
+    </div>
+
+    <p class="rodape">
+      Pagamento processado com segurança pela AbacatePay.
+      <br>
+      JVA Camisetas
+    </p>
+  </main>
+</div>
+
+<script>
+async function carregarPagamento() {
+  const parametros = new URLSearchParams(window.location.search);
+  const id = parametros.get("id");
+
+  const mensagem = document.getElementById("mensagem");
+
+  if (!id) {
+    mensagem.textContent = "Link de pagamento inválido.";
+    return;
+  }
+
+  try {
+    const resposta = await fetch(
+      "/api/public-payment/" + encodeURIComponent(id)
+    );
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(resultado.error || "Não foi possível localizar o pedido.");
+    }
+
+    const dados = resultado.data || resultado;
+
+    document.getElementById("produto").textContent =
+      dados.description || dados.title || "Seu pedido JVA";
+
+    if (dados.amount != null) {
+      document.getElementById("valor").textContent =
+        (Number(dados.amount) / 100).toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL"
+        });
+    }
+
+    if (dados.status === "PAID") {
+      mensagem.textContent = "Pagamento confirmado! Obrigado por comprar na JVA.";
+      return;
+    }
+
+    if (!dados.brCode || !dados.brCodeBase64) {
+      throw new Error("Os dados do Pix ainda não estão disponíveis.");
+    }
+
+    document.getElementById("codigoPix").value = dados.brCode;
+
+    document.getElementById("qrcode").src =
+      dados.brCodeBase64.startsWith("data:")
+        ? dados.brCodeBase64
+        : "data:image/png;base64," + dados.brCodeBase64;
+
+    document.getElementById("areaPix").hidden = false;
+    mensagem.textContent = "Aguardando pagamento.";
+
+  } catch (erro) {
+    mensagem.textContent = erro.message;
+  }
+}
+
+async function copiarPix() {
+  const campo = document.getElementById("codigoPix");
+
+  try {
+    await navigator.clipboard.writeText(campo.value);
+    alert("Código Pix copiado!");
+  } catch (erro) {
+    campo.select();
+    document.execCommand("copy");
+    alert("Código Pix copiado!");
+  }
+}
+
+carregarPagamento();
+</script>
+
+</body>
+</html>
